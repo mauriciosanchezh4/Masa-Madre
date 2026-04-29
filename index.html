@@ -1,0 +1,182 @@
+
+<h2 class="sr-only">Tracker de masa madre — seguimiento diario del proceso de fermentación</h2>
+
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  .app { padding: 1.5rem 0; max-width: 600px; }
+  .header { margin-bottom: 1.5rem; }
+  .header h1 { font-size: 22px; font-weight: 500; color: var(--color-text-primary); }
+  .header p { font-size: 14px; color: var(--color-text-secondary); margin-top: 4px; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 1.5rem; }
+  .stat { background: var(--color-background-secondary); border-radius: var(--border-radius-md); padding: 12px; text-align: center; }
+  .stat-num { font-size: 24px; font-weight: 500; color: var(--color-text-primary); }
+  .stat-label { font-size: 12px; color: var(--color-text-secondary); margin-top: 2px; }
+  .day-card { background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); padding: 1rem 1.25rem; margin-bottom: 10px; }
+  .day-card.active { border: 2px solid #1D9E75; }
+  .day-card.done { opacity: 0.6; }
+  .day-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .day-title { font-size: 15px; font-weight: 500; color: var(--color-text-primary); }
+  .day-badge { font-size: 11px; padding: 3px 10px; border-radius: 20px; }
+  .badge-active { background: #E1F5EE; color: #0F6E56; }
+  .badge-done { background: var(--color-background-secondary); color: var(--color-text-secondary); }
+  .badge-pending { background: var(--color-background-secondary); color: var(--color-text-tertiary); }
+  .badge-ready { background: #FAC775; color: #633806; }
+  .day-instruction { font-size: 13px; color: var(--color-text-secondary); line-height: 1.6; margin-bottom: 10px; }
+  .signals { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .signal { font-size: 11px; padding: 3px 8px; border-radius: 20px; background: var(--color-background-secondary); color: var(--color-text-secondary); border: 0.5px solid var(--color-border-tertiary); }
+  .btn-done { font-size: 13px; padding: 7px 16px; border-radius: var(--border-radius-md); border: 0.5px solid #1D9E75; color: #0F6E56; background: transparent; cursor: pointer; width: 100%; }
+  .btn-done:hover { background: #E1F5EE; }
+  .notes-input { width: 100%; font-size: 13px; padding: 8px; border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-md); background: var(--color-background-secondary); color: var(--color-text-primary); resize: none; height: 60px; margin-bottom: 8px; font-family: var(--font-sans); }
+  .notes-input:focus { outline: none; border-color: #1D9E75; }
+  .saved-note { font-size: 12px; color: var(--color-text-secondary); font-style: italic; margin-top: 6px; padding: 6px 8px; border-left: 2px solid #1D9E75; }
+  .notif-bar { background: #E1F5EE; border: 0.5px solid #9FE1CB; border-radius: var(--border-radius-md); padding: 10px 14px; margin-bottom: 1.5rem; font-size: 13px; color: #085041; display: none; }
+  .notif-bar.show { display: block; }
+  .reset-btn { font-size: 12px; color: var(--color-text-tertiary); background: none; border: none; cursor: pointer; padding: 0; margin-top: 1rem; text-decoration: underline; }
+  .progress-bar-wrap { background: var(--color-background-secondary); border-radius: 20px; height: 6px; margin: 8px 0 4px; overflow: hidden; }
+  .progress-bar { height: 100%; border-radius: 20px; background: #1D9E75; transition: width 0.4s ease; }
+  .progress-label { font-size: 11px; color: var(--color-text-secondary); text-align: right; }
+</style>
+
+<div class="app">
+  <div class="header">
+    <h1>Masa madre 🌾</h1>
+    <p id="start-date-label">Iniciaste hoy · Día 1 de 14</p>
+  </div>
+
+  <div id="notif-bar" class="notif-bar"></div>
+
+  <div class="stats">
+    <div class="stat">
+      <div class="stat-num" id="stat-day">1</div>
+      <div class="stat-label">Día actual</div>
+    </div>
+    <div class="stat">
+      <div class="stat-num" id="stat-done">0</div>
+      <div class="stat-label">Completados</div>
+    </div>
+    <div class="stat">
+      <div class="stat-num" id="stat-left">14</div>
+      <div class="stat-label">Restantes</div>
+    </div>
+  </div>
+
+  <div class="progress-bar-wrap">
+    <div class="progress-bar" id="progress-bar" style="width:0%"></div>
+  </div>
+  <div class="progress-label" id="progress-label">0% completado</div>
+
+  <div id="days-list" style="margin-top: 1.5rem;"></div>
+
+  <button class="reset-btn" onclick="resetAll()">Reiniciar desde el día 1</button>
+</div>
+
+<script>
+const DAYS_DATA = [
+  { day: 1, title: "Día 1 — Mezcla inicial", instruction: "Mezcla 50g de harina Lighthouse + 50g de agua sin cloro. Revuelve bien hasta que no queden grumos, marca el nivel con una gomita o marcador, tapa sin cerrar herméticamente y deja a temperatura ambiente.", signals: ["Sin actividad visible", "Puede oler neutro"] },
+  { day: 2, title: "Día 2 — Primera alimentación", instruction: "Descarta la mitad (aprox 50g) y agrega 50g harina + 50g agua. Mezcla bien y vuelve a marcar el nivel. Pueden aparecer algunas burbujitas pequeñas — es normal.", signals: ["Posibles burbujitas", "Puede oler un poco raro"] },
+  { day: 3, title: "Día 3 — Alimentación", instruction: "Descarta la mitad y agrega 50g harina + 50g agua. Mezcla bien y marca el nivel.", signals: ["Más burbujas que ayer", "Olor ácido leve"] },
+  { day: 4, title: "Día 4 — Alimentación", instruction: "Descarta la mitad y agrega 50g harina + 50g agua. Fijate si está creciendo desde la marca.", signals: ["¿Creció desde la marca?", "Olor más ácido"] },
+  { day: 5, title: "Día 5 — Alimentación", instruction: "Descarta la mitad y agrega 50g harina + 50g agua. A esta altura deberías ver bastante actividad.", signals: ["Burbujas por todo el frasco", "Olor a yogur o cerveza"] },
+  { day: 6, title: "Día 6 — Alimentación", instruction: "Descarta la mitad y agrega 50g harina + 50g agua. Fijate si dobla su volumen en las siguientes 4-8 horas.", signals: ["Dobla en 4-8h = excelente", "Textura esponjosa"] },
+  { day: 7, title: "Día 7 — Prueba del flotador", instruction: "Después de alimentar, espera 4-6 horas y prueba: pon una cucharadita en un vaso de agua fría. Si flota, ¡está casi lista! Si no, sigue con el proceso.", signals: ["Flota = muy activa", "No flota = continuar"] },
+  { day: 8, title: "Día 8 — Alimentación", instruction: "Descarta la mitad y agrega 50g harina + 50g agua.", signals: ["Ritmo estabilizándose"] },
+  { day: 9, title: "Día 9 — Alimentación", instruction: "Descarta la mitad y agrega 50g harina + 50g agua.", signals: ["Olor consistente y ácido"] },
+  { day: 10, title: "Día 10 — Alimentación", instruction: "Descarta la mitad y agrega 50g harina + 50g agua.", signals: ["Burbujeo regular y predecible"] },
+  { day: 11, title: "Día 11 — Alimentación", instruction: "Descarta la mitad y agrega 50g harina + 50g agua.", signals: ["Pico de actividad predecible"] },
+  { day: 12, title: "Día 12 — Alimentación", instruction: "Descarta la mitad y agrega 50g harina + 50g agua.", signals: ["¿Dobla en menos de 6h?"] },
+  { day: 13, title: "Día 13 — Prueba final", instruction: "Después de alimentar, repite la prueba del flotador. Si pasa, mañana puedes hacer tu primer pan.", signals: ["Flota = lista para hornear"] },
+  { day: 14, title: "Día 14 — ¡Lista!", instruction: "¡Tu masa madre está lista! Puedes usarla para tu primer pan o guardarla en el refrigerador y alimentarla 1 vez por semana.", signals: ["Felicidades", "Guarda en refri si no usas"] },
+];
+
+function getState() {
+  try { const s = localStorage.getItem('mm_state_v2'); if (s) return JSON.parse(s); } catch(e) {}
+  return { startDate: new Date().toISOString().split('T')[0], completedDays: [], notes: {} };
+}
+
+function saveState(s) {
+  try { localStorage.setItem('mm_state_v2', JSON.stringify(s)); } catch(e) {}
+}
+
+let state = getState();
+
+function getCurrentDay() {
+  const start = new Date(state.startDate);
+  const today = new Date();
+  const diff = Math.floor((today - start) / (1000 * 60 * 60 * 24));
+  return Math.min(diff + 1, 14);
+}
+
+function render() {
+  const currentDay = getCurrentDay();
+  const done = state.completedDays.length;
+  const pct = Math.round((done / 14) * 100);
+
+  document.getElementById('stat-day').textContent = currentDay;
+  document.getElementById('stat-done').textContent = done;
+  document.getElementById('stat-left').textContent = 14 - done;
+  document.getElementById('progress-bar').style.width = pct + '%';
+  document.getElementById('progress-label').textContent = pct + '% completado';
+
+  const startFormatted = new Date(state.startDate).toLocaleDateString('es-MX', { day: 'numeric', month: 'long' });
+  document.getElementById('start-date-label').textContent = `Iniciaste el ${startFormatted} · Día ${currentDay} de 14`;
+
+  const hour = new Date().getHours();
+  const notifBar = document.getElementById('notif-bar');
+  if (hour >= 8 && hour <= 22 && !state.completedDays.includes(currentDay)) {
+    notifBar.classList.add('show');
+    notifBar.textContent = `Día ${currentDay}: ${currentDay === 1 ? 'Haz tu mezcla inicial hoy.' : 'Recuerda alimentar tu masa madre hoy.'}`;
+  }
+
+  const list = document.getElementById('days-list');
+  list.innerHTML = '';
+
+  DAYS_DATA.forEach(d => {
+    const isDone = state.completedDays.includes(d.day);
+    const isActive = d.day === currentDay && !isDone;
+    const isPast = d.day < currentDay && !isDone;
+
+    const card = document.createElement('div');
+    card.className = 'day-card' + (isActive ? ' active' : isDone ? ' done' : '');
+
+    let badgeClass = 'badge-pending', badgeText = 'Pendiente';
+    if (isDone) { badgeClass = 'badge-done'; badgeText = 'Completado ✓'; }
+    else if (isActive) { badgeClass = 'badge-active'; badgeText = 'Hoy'; }
+
+    const signals = d.signals.map(s => `<span class="signal">${s}</span>`).join('');
+    const note = state.notes[d.day] || '';
+    const canInteract = (isActive || isPast) && !isDone;
+
+    card.innerHTML = `
+      <div class="day-header">
+        <span class="day-title">${d.title}</span>
+        <span class="day-badge ${badgeClass}">${badgeText}</span>
+      </div>
+      <p class="day-instruction">${d.instruction}</p>
+      <div class="signals">${signals}</div>
+      ${canInteract ? `
+        <textarea class="notes-input" id="note-${d.day}" placeholder="Notas del día (opcional)...">${note}</textarea>
+        <button class="btn-done" onclick="markDone(${d.day})">Marcar como completado</button>
+      ` : note ? `<div class="saved-note">"${note}"</div>` : ''}
+    `;
+    list.appendChild(card);
+  });
+}
+
+function markDone(dayNum) {
+  const noteEl = document.getElementById('note-' + dayNum);
+  if (noteEl && noteEl.value.trim()) state.notes[dayNum] = noteEl.value.trim();
+  if (!state.completedDays.includes(dayNum)) state.completedDays.push(dayNum);
+  saveState(state);
+  render();
+}
+
+function resetAll() {
+  if (confirm('¿Reiniciar todo desde el Día 1?')) {
+    state = { startDate: new Date().toISOString().split('T')[0], completedDays: [], notes: {} };
+    saveState(state);
+    render();
+  }
+}
+
+render();
+</script>
